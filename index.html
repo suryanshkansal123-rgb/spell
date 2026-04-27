@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Spell Checker</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #18181f;
+      --border: #2a2a35;
+      --accent: #7c6ff7;
+      --accent2: #f76f6f;
+      --green: #4ade80;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --card: #1e1e28;
+    }
+
+    body {
+      font-family: 'Syne', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 20px;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .header h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #7c6ff7, #f76f6f);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header p {
+      color: var(--muted);
+      margin-top: 6px;
+      font-size: 0.95rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ── Upload Panel ── */
+    .upload-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      max-width: 700px;
+      margin: 0 auto 24px;
+    }
+    .upload-box {
+      background: var(--card);
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      transition: border-color 0.2s;
+      cursor: pointer;
+    }
+    .upload-box:hover { border-color: var(--accent); }
+    .upload-box label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .upload-box input[type="file"] {
+      width: 100%;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text);
+      background: transparent;
+      border: none;
+      outline: none;
+      cursor: pointer;
+    }
+    .file-name {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--green);
+      min-height: 18px;
+    }
+
+    /* ── Buttons ── */
+    .actions {
+      display: flex;
+      gap: 12px;
+      max-width: 700px;
+      margin: 0 auto 28px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 11px 22px;
+      border-radius: 8px;
+      border: none;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.3px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #6a5edf; transform: translateY(-1px); }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+    /* ── Stats Bar ── */
+    .stats {
+      display: flex;
+      gap: 16px;
+      max-width: 700px;
+      margin: 0 auto 20px;
+      flex-wrap: wrap;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+    }
+    .stat span { font-weight: 700; font-size: 1.1rem; display: block; }
+    .stat.total span  { color: var(--text); }
+    .stat.correct span { color: var(--green); }
+    .stat.wrong span  { color: var(--accent2); }
+
+    /* ── Output Box ── */
+    .output-wrapper {
+      max-width: 700px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .output-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .output-header .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    #output {
+      padding: 20px;
+      min-height: 160px;
+      line-height: 2.2;
+      font-size: 1rem;
+      word-break: break-word;
+    }
+    .placeholder {
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+
+    /* ── Word Chips ── */
+    .word-correct {
+      display: inline;
+    }
+    .word-wrong-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(247,111,111,0.1);
+      border: 1px solid rgba(247,111,111,0.35);
+      border-radius: 6px;
+      padding: 2px 6px;
+      margin: 2px 2px;
+      vertical-align: middle;
+    }
+    .word-wrong-text {
+      color: var(--accent2);
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+    }
+    .word-ignored {
+      display: inline;
+      color: var(--muted);
+      font-style: italic;
+    }
+    .word-replaced {
+      display: inline;
+      color: var(--green);
+    }
+    .mini-btn {
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: none;
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-family: 'Syne', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    .mini-ignore  { background: #2a2a35; color: var(--muted); }
+    .mini-ignore:hover  { background: #3a3a50; color: var(--text); }
+    .mini-replace { background: rgba(124,111,247,0.2); color: var(--accent); border: 1px solid rgba(124,111,247,0.4); }
+    .mini-replace:hover { background: rgba(124,111,247,0.35); }
+    .mini-add     { background: rgba(74,222,128,0.15); color: var(--green); border: 1px solid rgba(74,222,128,0.35); }
+    .mini-add:hover     { background: rgba(74,222,128,0.3); }
+
+    /* ── Spinner ── */
+    .spinner-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2.5px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-size: 0.85rem;
+      font-family: 'JetBrains Mono', monospace;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      animation: slideIn 0.25s ease;
+      z-index: 1000;
+      max-width: 280px;
+    }
+    .toast.success { border-color: var(--green); color: var(--green); }
+    .toast.error   { border-color: var(--accent2); color: var(--accent2); }
+    @keyframes slideIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+    /* ── Replace Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 500;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      width: 340px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .modal h3 {
+      font-size: 1rem;
+      margin-bottom: 6px;
+    }
+    .modal p {
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-bottom: 16px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .modal input {
+      width: 100%;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      outline: none;
+      margin-bottom: 16px;
+      transition: border-color 0.2s;
+    }
+    .modal input:focus { border-color: var(--accent); }
+    .modal-btns { display: flex; gap: 10px; justify-content: flex-end; }
+
+    @media (max-width: 560px) {
+      .upload-panel { grid-template-columns: 1fr; }
+      .header h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Spell Checker</h1>
+  <p>// trie-based · c++ backend · node.js server</p>
+</div>
+
+<!-- Upload -->
+<div class="upload-panel">
+  <div class="upload-box">
+    <label>📖 Dictionary File</label>
+    <input type="file" id="dict" accept=".txt" onchange="showName(this,'dict-name')"/>
+    <div class="file-name" id="dict-name"></div>
+  </div>
+  <div class="upload-box">
+    <label>📄 Input File</label>
+    <input type="file" id="input" accept=".txt" onchange="showName(this,'input-name')"/>
+    <div class="file-name" id="input-name"></div>
+  </div>
+</div>
+
+<!-- Actions -->
+<div class="actions">
+  <button class="btn btn-primary" onclick="run()" id="runBtn">▶ Run Spell Check</button>
+  <button class="btn btn-secondary" onclick="saveOutput()" id="saveBtn" disabled>💾 Save Output</button>
+  <button class="btn btn-secondary" onclick="downloadOutput()" id="dlBtn" disabled>⬇ Download</button>
+</div>
+
+<!-- Stats -->
+<div class="stats" id="stats" style="display:none">
+  <div class="stat total">  <span id="s-total">0</span>Total Words</div>
+  <div class="stat correct"><span id="s-correct">0</span>Correct</div>
+  <div class="stat wrong">  <span id="s-wrong">0</span>Misspelled</div>
+</div>
+
+<!-- Output -->
+<div class="output-wrapper">
+  <div class="output-header">
+    <div class="dot"></div>
+    OUTPUT
+  </div>
+  <div id="output">
+    <span class="placeholder">Upload files and run spell check to see results here…</span>
+  </div>
+</div>
+
+<!-- Replace Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>Replace Word</h3>
+    <p id="modal-word"></p>
+    <input type="text" id="modal-input" placeholder="Type replacement…" onkeydown="if(event.key==='Enter')confirmReplace()"/>
+    <div class="modal-btns">
+      <button class="btn btn-secondary" style="padding:8px 16px;font-size:0.82rem" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary"   style="padding:8px 16px;font-size:0.82rem" onclick="confirmReplace()">Replace</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────
+  let wordsData   = [];   // [{original, word, correct, state}]
+  let replaceIdx  = null;
+
+  // state values: 'correct' | 'wrong' | 'ignored' | 'replaced' | 'added'
+
+  // ── File name display ──────────────────────────────────
+  function showName(input, id) {
+    const el = document.getElementById(id);
+    el.textContent = input.files[0] ? "✓ " + input.files[0].name : "";
+  }
+
+  // ── Toast ──────────────────────────────────────────────
+  function toast(msg, type = "success") {
+    const el = document.createElement("div");
+    el.className = `toast ${type}`;
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2800);
+  }
+
+  // ── RUN ───────────────────────────────────────────────
+  function run() {
+    const dict  = document.getElementById("dict").files[0];
+    const input = document.getElementById("input").files[0];
+    if (!dict || !input) { toast("Upload both files first!", "error"); return; }
+
+    document.getElementById("output").innerHTML =
+      `<div class="spinner-wrap"><div class="spinner"></div>Running spell check…</div>`;
+    document.getElementById("stats").style.display = "none";
+    document.getElementById("runBtn").disabled = true;
+
+    const formData = new FormData();
+    formData.append("dict",  dict);
+    formData.append("input", input);
+
+    fetch("/run", { method: "POST", body: formData })
+      .then(r => r.json())
+      .then(data => {
+        // data = [{original, word, correct}]
+        wordsData = data.map(w => ({
+          ...w,
+          // state tracks what user did: null = untouched
+          state: w.correct ? "correct" : "wrong"
+        }));
+        document.getElementById("saveBtn").disabled = false;
+        document.getElementById("dlBtn").disabled   = false;
+        document.getElementById("runBtn").disabled  = false;
+        updateStats();
+        display();
+      })
+      .catch(e => {
+        toast("Server error: " + e.message, "error");
+        document.getElementById("runBtn").disabled = false;
+        document.getElementById("output").innerHTML =
+          `<span class="placeholder">Error running spell check.</span>`;
+      });
+  }
+
+  // ── DISPLAY ───────────────────────────────────────────
+  function display() {
+    if (!wordsData.length) {
+      document.getElementById("output").innerHTML =
+        `<span class="placeholder">No words found.</span>`;
+      return;
+    }
+
+    let html = "";
+    wordsData.forEach((w, i) => {
+      if (w.state === "correct") {
+        html += `<span class="word-correct">${escHtml(w.original)} </span>`;
+      } else if (w.state === "ignored") {
+        html += `<span class="word-ignored">${escHtml(w.original)} </span>`;
+      } else if (w.state === "replaced") {
+        html += `<span class="word-replaced">${escHtml(w.displayWord || w.original)} </span>`;
+      } else if (w.state === "added") {
+        html += `<span class="word-correct" style="color:var(--green)">${escHtml(w.original)} </span>`;
+      } else {
+        // wrong — show action buttons
+        html += `
+          <span class="word-wrong-wrap">
+            <span class="word-wrong-text">${escHtml(w.original)}</span>
+            <button class="mini-btn mini-ignore"  onclick="ignore(${i})">Ignore</button>
+            <button class="mini-btn mini-replace" onclick="openReplace(${i})">Replace</button>
+            <button class="mini-btn mini-add"     onclick="addWord(${i})">Add</button>
+          </span>
+          `;
+      }
+    });
+
+    document.getElementById("output").innerHTML = html;
+  }
+
+  // ── STATS ─────────────────────────────────────────────
+  function updateStats() {
+    const total   = wordsData.length;
+    const correct = wordsData.filter(w => w.state !== "wrong").length;
+    const wrong   = wordsData.filter(w => w.state === "wrong").length;
+    document.getElementById("s-total").textContent   = total;
+    document.getElementById("s-correct").textContent = correct;
+    document.getElementById("s-wrong").textContent   = wrong;
+    document.getElementById("stats").style.display   = "flex";
+  }
+
+  // ── IGNORE ────────────────────────────────────────────
+  function ignore(i) {
+    wordsData[i].state = "ignored";
+    updateStats();
+    display();
+  }
+
+  // ── REPLACE ───────────────────────────────────────────
+  function openReplace(i) {
+    replaceIdx = i;
+    document.getElementById("modal-word").textContent =
+      `Replacing: "${wordsData[i].original}"`;
+    document.getElementById("modal-input").value = "";
+    document.getElementById("modal").classList.add("open");
+    setTimeout(() => document.getElementById("modal-input").focus(), 50);
+  }
+  function closeModal() {
+    document.getElementById("modal").classList.remove("open");
+    replaceIdx = null;
+  }
+  function confirmReplace() {
+    const newWord = document.getElementById("modal-input").value.trim();
+    if (!newWord) { toast("Enter a replacement word", "error"); return; }
+    wordsData[replaceIdx].displayWord = newWord;
+    wordsData[replaceIdx].state = "replaced";
+    closeModal();
+    updateStats();
+    display();
+    toast(`Replaced with "${newWord}"`);
+  }
+
+  // ── ADD TO DICTIONARY ─────────────────────────────────
+  function addWord(i) {
+    const word = wordsData[i].word;
+    fetch("/add", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ word })
+    })
+    .then(r => r.json())
+    .then(() => {
+      // Mark this word and all duplicates as added
+      wordsData.forEach(w => {
+        if (w.word === word && w.state === "wrong") w.state = "added";
+      });
+      updateStats();
+      display();
+      toast(`"${word}" added to dictionary ✓`);
+    })
+    .catch(() => toast("Failed to add word", "error"));
+  }
+
+  // ── SAVE OUTPUT ───────────────────────────────────────
+  function saveOutput() {
+    const text = buildOutputText();
+    fetch("/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text })
+    })
+    .then(() => toast("Output saved as output.txt ✓"))
+    .catch(() => toast("Save failed", "error"));
+  }
+
+  // ── DOWNLOAD ──────────────────────────────────────────
+  function downloadOutput() {
+    const text = buildOutputText();
+    const blob = new Blob([text], { type: "text/plain" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href = url; a.download = "output.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("Downloaded output.txt ✓");
+  }
+
+  // ── BUILD OUTPUT TEXT ─────────────────────────────────
+  // Uses original token except for replaced words
+  function buildOutputText() {
+    return wordsData.map(w => {
+      if (w.state === "replaced") return w.displayWord;
+      return w.original;
+    }).join(" ");
+  }
+
+  // ── ESCAPE HTML ───────────────────────────────────────
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // Close modal on overlay click
+  document.getElementById("modal").addEventListener("click", function(e) {
+    if (e.target === this) closeModal();
+  });
+</script>
+</body>
+</html>
